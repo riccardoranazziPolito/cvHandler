@@ -4,15 +4,17 @@ venv/
 ENV/
 env/
 
-# Byte-compiled / optimized / DLL files
+# Byte-compiled / optimized / DLL files / test caches
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
 
 # Environment variables & secrets
 .env
 *.env
 .env.*
+!.env.example
 
 # Distribution / packaging
 build/
@@ -24,7 +26,18 @@ dist/
 .idea/
 .vscode/
 
-# Browser-use & output files
+# Generated CV outputs & LaTeX auxiliary artifacts
+output/
+cv_debug.tex
+*.pdf
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Browser-use artifacts
 recordings/
 downloads/
-*.pdf

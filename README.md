@@ -1,33 +1,39 @@
 # cvHandler
 
-An end-to-end autonomous multi-agent pipeline built with **LangGraph**, **Google Gemini (Gemini 3.8 Flash)**, **WeasyPrint**, and **browser-use** to analyze job postings, generate tailored ATS-friendly resumes, and automatically submit job applications via browser automation.
+An end-to-end multi-agent pipeline built with **LangGraph**, **Google Gemini**, **XeLaTeX / pdfLaTeX**, and **browser-use** to scrape and analyze job postings, tailor ATS-friendly LaTeX resumes (by refining an existing `.tex` CV or generating one from scratch), pause at an interactive human review breakpoint, and optionally submit applications via browser automation.
 
 ---
 
 ## Architecture & Workflow
 
-The pipeline operates as a directed acyclic graph (DAG) maintaining a shared state (`AgentState`) passing across three dedicated nodes:
+The pipeline runs as a compiled **LangGraph** workflow over a typed `AgentState` with a dedicated **human-in-the-loop review breakpoint** prior to any browser action:
 
 ```mermaid
-flowchart LR
-    A["1. Job Analyzer Agent\n(Extracts & maps requirements)"] --> B["2. CV Optimizer Agent\n(Tailors resume & generates PDF)"]
-    B --> C["3. Submitter Agent\n(Automates browser application)"]
+flowchart TD
+    A["1. Job Analyzer Agent\n(Scrapes URL / JSON-LD or reads file + maps verified skills & gaps)"] --> B["2. CV Optimizer Agent\n(Tailors or generates LaTeX CV + isolated compile + self-healing repair)"]
+    B --> C["⏸️ 3. Human Review Breakpoint\n(Previews PDF, live edit & verified recompile)"]
+    C -->|"Confirm & Submit [s]"| D["4. Submitter Agent\n(Whitelisted PDF upload & structured verification via browser-use)"]
+    C -->|"Keep CV Only [k] / --no-submit"| E["Saved Locally\n(SKIPPED)"]
+    C -->|"Cancel [n]"| F["Pipeline Terminated\n(CANCELLED_BY_USER)"]
 ```
 
 1. **Job Analyzer Agent (`job_analyzer_node`)**:
-   - Ingests the job posting (URL or raw text) and the candidate's base profile (`profile.json`).
-   - Uses **Gemini 2.0 Flash** with Pydantic structured output (`JobAnalysisOutput`) to extract required hard skills, soft skills, company details, and candidate match points.
-   - **Guiding Rule**: Strict prohibition against fabricating skills or experiences the user does not possess.
+   - Acquires the job posting from `--url` (via `httpx`, `schema.org/JobPosting` JSON-LD extraction, and Markdown conversion) or directly from `--job-file` / `--job-text` (for login-gated portals such as LinkedIn).
+   - Evaluates requirements strictly against the candidate's verified LaTeX CV and/or JSON profile, separating real `match_points` from missing `skill_gaps` to prevent skill hallucination.
+   - Synchronizes candidate contact details directly from the LaTeX CV when `--cv` is used so placeholder `profile.json` entries never leak into analysis or form submission.
 
 2. **CV Optimizer Agent (`cv_optimizer_node`)**:
-   - Combines the candidate's verified profile with the job requirements.
-   - Rewrites project descriptions and bullet points to emphasize relevant match points and keywords.
-   - Produces responsive, clean HTML/CSS and compiles it into an A4 PDF (`/tmp/cv_ready.pdf`) using **WeasyPrint**.
+   - **Edit Mode (`--cv FILE.tex`)**: Refines bullet points and project ordering in your existing LaTeX CV while preserving layout, factual history, and personal details.
+   - **Generate Mode (no `--cv`)**: Generates a complete resume from `profile.json` using a dual-engine (`XeLaTeX` + `pdfLaTeX`) Jake's Resume template.
+   - Compiles inside an isolated temporary directory (running 2 passes when needed to resolve `hyperref` labels, keeping `output/` free of `.aux`/`.log` clutter) and automatically performs **up to 2 LLM self-repair passes** if a LaTeX syntax/escaping error occurs.
 
-3. **Executor / Submitter Agent (`submitter_node`)**:
-   - Operates a Chromium browser session using **`browser-use`** powered natively by **Gemini 2.0 Flash** (multimodal vision support).
-   - Navigates to the job portal, fills out text fields (contact details, URLs), uploads the freshly compiled PDF resume, and accepts required privacy agreements.
-   - Safely pauses and flags for manual intervention if blockers such as CAPTCHA or 2FA are detected.
+3. **Human Review Breakpoint (`human_review_node`)**:
+   - Displays company, role, candidate identity, match points, and non-fabricated `skill_gaps`, and opens `output/cv_optimized.pdf` in the native viewer.
+   - Supports live `.tex` editing and verified recompilation (preventing stale PDFs from masking LaTeX errors), plus `[k]` to save the tailored CV locally without launching browser submission.
+
+4. **Executor / Submitter Agent (`submitter_node`)**:
+   - Lazily loads **`browser-use`** with `available_file_paths` security whitelisting for `cv_optimized.pdf`, automatic Gemini fallback models, dummy-profile safety blocking, and structured `BrowserSubmissionOutput` verification.
+   - Immediately stops and flags `REQUIRES_MANUAL_INTERVENTION` if CAPTCHA, Cloudflare Turnstile, 2FA, or mandatory login walls appear.
 
 ---
 
@@ -35,119 +41,123 @@ flowchart LR
 
 ```text
 cvHandler/
-├── architecture.md     # Full design specification and agent prompt guidelines
-├── state.py            # Pydantic schemas & LangGraph AgentState TypedDict
-├── agents.py           # Implementation of Analyzer, Optimizer, and Submitter nodes (Gemini)
-├── main.py             # LangGraph StateGraph builder, profile loader & async entrypoint
-├── requirements.txt    # Project dependencies
-├── .env.example        # Example environment variables template
-├── .gitignore          # Git exclusion rules (.venv, .env, PDFs, caches)
-└── README.md           # Project documentation
+├── cv/
+│   └── cv.tex               # Candidate LaTeX CV source
+├── output/                  # Generated & compiled CVs (git-ignored)
+│   ├── cv_optimized.pdf     # Compiled PDF resume
+│   └── cv_optimized.tex     # Tailored LaTeX source code
+├── tests/
+│   └── test_pipeline.py     # Automated unit & integration test suite
+├── main.py                  # CLI entrypoint & LangGraph builder
+├── agents.py                # Analyzer, Optimizer, Review Breakpoint, and Submitter nodes
+├── scraper.py               # Job HTML/JSON-LD scraper & LaTeX contact extractor
+├── latex_engine.py          # LaTeX sanitization, dual-engine preamble & isolated compiler
+├── state.py                 # Pydantic schemas & LangGraph AgentState TypedDict
+├── profile.json             # Base candidate profile JSON (used in Generate Mode)
+├── requirements.txt         # Python dependencies
+├── .env.example             # Environment variables template
+├── architecture.md          # Detailed technical architecture specification
+└── README.md                # User guide
 ```
 
 ---
 
 ## Prerequisites
 
-- **Python**: 3.10+ (tested on Python 3.12 and 3.13)
-- **Google Gemini API Key**: 100% Free via [Google AI Studio](https://aistudio.google.com/).
-- **macOS System Libraries** (for WeasyPrint):
-  WeasyPrint requires Cairo and Pango. If you are on macOS, ensure Pango is installed via Homebrew:
-  ```bash
-  brew install pango
-  ```
-  *(Note: `agents.py` includes automatic library resolution for Apple Silicon Homebrew paths).*
+- **Python**: 3.11+ (tested on Python 3.13)
+- **Google Gemini API Key**: Obtainable via [Google AI Studio](https://aistudio.google.com/)
+- **LaTeX Compiler (`xelatex` recommended, `pdflatex` also supported in Generate Mode)**:
+  - macOS: `brew install --cask mactex-no-gui`
+  - Linux: `sudo apt-get install texlive-xetex texlive-fonts-recommended`
 
 ---
 
 ## Installation & Setup
 
-1. **Clone the repository**:
+1. **Clone the repository & create a virtual environment**:
    ```bash
    git clone https://github.com/riccardoranazziPolito/cvHandler.git
    cd cvHandler
-   ```
-
-2. **Create and activate a virtual environment**:
-   ```bash
    python3 -m venv .venv
    source .venv/bin/activate
    ```
 
-3. **Install dependencies**:
+2. **Install Python dependencies**:
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Install Playwright browser binaries** (for `browser-use`):
+3. **Install Chromium for `browser-use`** *(only needed for automated browser submission)*:
    ```bash
-   playwright install chromium
+   browser-use install
    ```
 
-5. **Configure Environment Variables**:
-   Create a `.env` file in the root directory (or copy from `.env.example`):
+4. **Configure environment variables**:
    ```bash
    cp .env.example .env
    ```
-   Add your free Google Gemini API key:
+   Edit `.env` and set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL` / `GEMINI_FALLBACK_MODELS` for automatic failover on `503`/`429` overload):
    ```env
    GEMINI_API_KEY="your-gemini-api-key-here"
+   GEMINI_MODEL="gemini-3.8-flash"
+   GEMINI_FALLBACK_MODELS="gemini-4-hydrogen,gemini-3.6-flash,gemini-3.5-flash-lite"
    ```
 
 ---
 
-## Usage
+## CLI Options & Usage
 
-### 1. Configure Candidate Profile
-On first run, `main.py` will automatically generate a sample `profile.json` if it does not already exist. You can update this file with your actual background:
-
-```json
-{
-  "personal_info": {
-    "first_name": "Mario",
-    "last_name": "Rossi",
-    "email": "mario.rossi@example.com",
-    "phone": "+39 333 1234567",
-    "linkedin": "https://linkedin.com/in/mariorossi",
-    "github": "https://github.com/mariorossi"
-  },
-  "experiences": [
-    {
-      "role": "AI & Data Engineering Intern",
-      "company": "DataLab Srl",
-      "period": "2025 - 2026",
-      "description": "Developed distributed PySpark pipelines and ML models in Python."
-    }
-  ],
-  "education": [
-    {
-      "degree": "M.Sc. in Computer Engineering",
-      "institution": "Politecnico di Torino",
-      "year": "2026"
-    }
-  ],
-  "skills": ["Python", "PySpark", "Machine Learning", "Docker", "SQL"]
-}
+```text
+usage: main.py [-h] [--url URL] [--job-file FILE.txt] [--job-text TEXT]
+               [--cv FILE.tex] [--profile FILE.json] [--output-dir DIR]
+               [--model MODEL] [--no-submit] [--yes] [--demo]
 ```
 
-### 2. Run the Pipeline
-Run the main script:
+| Option | Description |
+|---|---|
+| `--url`, `-u URL` | Target job posting URL (wrap in quotes in `zsh`/`bash`). |
+| `--job-file`, `-j FILE` | Local `.txt`/`.md` file containing the job description (ideal for LinkedIn or login-walled portals). |
+| `--job-text TEXT` | Inline raw job description text. |
+| `--cv`, `-c FILE.tex` | Existing LaTeX CV to tailor in Edit Mode. If omitted, generates from `profile.json`. |
+| `--profile`, `-p FILE` | Candidate profile JSON path (default: `profile.json`). |
+| `--output-dir`, `-o DIR` | Output directory for `cv_optimized.pdf` and `cv_optimized.tex` (default: `output`). |
+| `--model`, `-m MODEL` | Override primary Gemini model (default: `GEMINI_MODEL` or `gemini-3.8-flash`). |
+| `--no-submit` | Optimize and compile the CV without running automated browser submission. |
+| `--yes`, `-y` | Skip interactive terminal prompt (combine with `--no-submit` for non-interactive runs). |
+| `--demo` | Run with a built-in sample job description (`--no-submit` enabled automatically if `--url` is omitted). |
+
+### Examples
 
 ```bash
-python main.py
-```
+# 1. Tailor an existing LaTeX CV for a live job URL and review before submitting
+python main.py --cv ./cv/cv.tex --url "https://boards.greenhouse.io/company/jobs/12345"
 
-### 3. Execution Flow & Output
-1. The **Job Analyzer** extracts requirements and logs the matching points using Gemini.
-2. The **CV Optimizer** writes and renders the tailored resume to:
-   ```
-   /tmp/cv_ready.pdf
-   ```
-3. The **Submitter Agent** opens the browser, uploads `/tmp/cv_ready.pdf`, fills the fields, and clicks apply.
-4. The final graph state is printed to stdout in JSON format, indicating the `submission_status` (`SUCCESS`, `REQUIRES_MANUAL_INTERVENTION`, or `FAILED`).
+# 2. Tailor a CV from a saved LinkedIn job description file (compile & review only, no browser submission)
+python main.py --cv ./cv/cv.tex --job-file ./job_description.txt --no-submit
+
+# 3. Quick end-to-end demo run
+python main.py --cv ./cv/cv.tex --demo
+```
 
 ---
 
-## Disclaimer
+## Human Review Breakpoint Controls
 
-This project is intended for educational and personal automation purposes. Always verify company application terms and ensure review of generated resumes before automated submission.
+| Key | Action | Description |
+|---|---|---|
+| **`s`** (or Enter) | **Confirm & Submit** | Recompiles if `.tex` changed (aborting if syntax errors exist) and proceeds to browser submission (or finishes if `--no-submit` is active). |
+| **`k`** | **Keep CV Only** | Saves the tailored PDF/LaTeX and exits cleanly (`SKIPPED`) without launching browser submission. |
+| **`e`** | **Edit LaTeX** | Opens `output/cv_optimized.tex` in your default editor. |
+| **`r`** | **Recompile** | Runs isolated LaTeX compilation and refreshes the PDF viewer. |
+| **`v`** | **View PDF** | Re-opens `output/cv_optimized.pdf` in the system viewer. |
+| **`t`** | **Terminal Source** | Prints `output/cv_optimized.tex` to stdout. |
+| **`o`** | **Open Folder** | Opens `output/` in Finder / file manager. |
+| **`n`** | **Cancel & Exit** | Terminates the pipeline without submitting (`CANCELLED_BY_USER`). |
+
+---
+
+## Running Tests
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```

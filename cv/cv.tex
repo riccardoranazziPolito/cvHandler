@@ -1,0 +1,121 @@
+% !TEX program = xelatex
+\documentclass[10pt, a4paper]{article}
+
+% --- Packages ---
+\usepackage{geometry}
+\geometry{a4paper, margin=0.55in}
+\usepackage{fontspec}
+\usepackage[english]{babel}
+\babelfont{rm}{Helvetica}
+\babelfont{sf}{Helvetica}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+% --- Custom Formatting ---
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,        
+    urlcolor=blue,
+}
+\titleformat{\section}{\large\bfseries\vspace{-4pt}}{}{0em}{}[\color{black}\titlerule \vspace{-4pt}]
+\setlength{\parindent}{0pt}
+\setlist{nosep}
+
+\pagestyle{empty}
+
+\begin{document}
+
+% --- Header ---
+\begin{center}
+    \textbf{\huge Riccardo Ranazzi} \\ \vspace{2pt}
+     \href{mailto:riccardo.ranazzi@studenti.polito.it}{riccardo.ranazzi@studenti.polito.it} $|$ Turin, Italy
+\end{center}
+
+
+% --- Education ---
+\section*{Education}
+\textbf{Politecnico di Torino} \hfill Turin, Italy \\
+\textit{Master's Degree in Computer Engineering, AI \& Data Analytics} \hfill Sept 2025 -- Present \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item \textbf{Key Coursework:} Computer Network Technologies, Data Science, Big Data, Machine Learning, Software Engineering, Web Applications I, System and Device Programming, Robot Learning, Large Language Models, Advanced Machine Learning, Information Security, Technologies for Autonomous Vehicles}
+\end{itemize}
+
+\vspace{2pt}
+\textbf{Università degli Studi Roma Tre} \hfill Rome, Italy \\
+\textit{Bachelor's Degree in Computer Science and Engineering} \hfill Sept 2019 -- Jul 2025 \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item \textbf{Thesis:} ``CyberEscape – Design of a video game for cybersecurity awareness''}
+    \small{\item Developed a serious game to evaluate and enhance cybersecurity awareness, focusing on phishing and human factor vulnerabilities.}
+\end{itemize}
+
+% --- Experience ---
+\section*{Experience}
+\textbf{CYBER 4.0 - Cybersecurity Competence Center} \hfill Rome, Italy (Hybrid) \\
+\textit{Student Intern (Part-time)} \hfill Apr 2025 -- Jul 2025 \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in]
+    \small{\item Developed ``CyberEscape'', a serious game for training and assessing cybersecurity awareness, featuring phishing, ransomware, and DDoS scenarios with adaptive difficulty.}
+    \small{\item Supported cybersecurity governance projects, updating the security handbook for SMEs and contributing to regulatory compliance initiatives.}
+\end{itemize}
+
+\vspace{2pt}
+\textbf{Globa Renting System Srl} \hfill Rome, Italy \\
+\textit{Software Applications Manager} \hfill May 2021 -- Jul 2021 \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in]
+    \small{\item Maintained IT infrastructure, updated workstations, and optimized network settings, improving system speed and reducing downtime.}
+    \small{\item Enhanced website usability using HTML and CSS, simplifying navigation and adjusting color schemes for a modern layout.}
+    \small{\item Resolved technical issues remotely and on-site, eliminating 10\% of recurring inefficiencies.}
+\end{itemize}
+
+\vspace{2pt}
+\textbf{Pizzeria Prestige} \hfill Rome, Italy \\
+\textit{Delivery Rider (Part-time)} \hfill Sept 2019 -- Sept 2025 \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in]
+    \small{\item Managed delivery logistics, optimizing routes for timely distribution, handling customer transactions, and maintaining standards during peak hours.}
+\end{itemize}
+
+% --- Projects ---
+\section*{Projects}
+\textbf{CyberSec Threat Intelligence RAG} $|$ \textit{Python, LangChain, ChromaDB, OpenAI API} \hfill Sept 2026 \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in]
+    \small{\item Developed a local RAG CLI application to accurately query and analyze cybersecurity documents using semantic chunking and vector storage without hallucinations.}
+\end{itemize}
+
+\textbf{Amnesty International Order Management System} $|$ \textit{Delta Service Srl} \hfill Sept 2026 \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in]
+    \small{\item Developed a full-stack B2B e-commerce web application using Next.js, React, TypeScript, Prisma, and Supabase with secure authentication and automated SMTP confirmations.}
+\end{itemize}
+
+\vspace{2pt}
+\textbf{Embedded Tetris (LandTiger LPC1768)} $|$ \textit{Academic Project} \hfill Jan 2026 -- Mar 2026 \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in]
+    \small{\item Developed a full Tetris game in C for ARM Cortex-M3 (CMSIS), featuring GLCD rendering, ADC dynamic speed control, interrupt-driven I/O, and DAC audio synthesis via hardware timers.}
+\end{itemize}
+
+\vspace{2pt}
+\textbf{2D/3D Video Game} $|$ \textit{Independent Game Developer} \hfill Apr 2024 -- Present \\
+\vspace{-4pt}
+\begin{itemize}[leftmargin=0.15in]
+    \small{\item Developed a video game using Unity 3D, focusing on gameplay mechanics, graphics, and collaborative version control via GitHub.}
+\end{itemize}
+
+% --- Technical & Language Skills ---
+\section*{Technical \& Language Skills}
+\begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item \textbf{Programming Languages:} C, C++, C\#, Python, Java, Rust, SQL, JavaScript}
+    \small{\item \textbf{Tools \& Frameworks:} Unity 3D, Git, MySQL, PostgreSQL, Spring Boot, Hadoop, Spark}
+    \small{\item \textbf{Machine Learning \& Data Science:} PyTorch, Scikit-learn, Pandas, NumPy, Matplotlib}
+    \small{\item \textbf{Languages:} Italian (Native), English (B2)}
+\end{itemize}
+
+\end{document}
